@@ -1,6 +1,7 @@
 # database.rules.json を作る（読みやすさのためにPythonで組み立てている）
 import json,os
-A="auth != null && auth.token.email === 'owner@rd-shift.example'"
+# 暗証番号なし：サイトを開いた人（匿名ログイン）なら誰でもオーナー操作ができる
+A="auth != null"
 M="auth != null && root.child('members/'+auth.uid).exists()"
 ME="root.child('members/'+auth.uid).val() === $sid"
 DATE="newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)"
@@ -15,7 +16,7 @@ rules={"rules":{
   "joins":{".read":A,
     "$uid":{".read":"auth != null && auth.uid === $uid",
       ".write":f"({A}) || (auth != null && auth.uid === $uid && (!newData.exists() || root.child('staff/'+newData.child('sid').val()).exists()))",
-      ".validate":"newData.hasChildren(['sid','at'])","sid":s(40,1),"at":{".validate":"newData.isNumber()"},"dev":s(40),"$other":NO}},
+      ".validate":"newData.hasChildren(['sid','at'])","sid":{".validate":"newData.isString() && root.child('staff/'+newData.val()).exists()"},"at":{".validate":"newData.isNumber()"},"dev":s(40),"$other":NO}},
   "members":{".read":A,".write":A,
     "$uid":{".read":"auth != null && auth.uid === $uid",".validate":"newData.isString() && root.child('staff/'+newData.val()).exists()"}},
   "periods":{".read":f"({A}) || ({M})",".write":A,

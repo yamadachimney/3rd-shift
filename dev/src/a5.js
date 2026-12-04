@@ -13,8 +13,8 @@ function openMenu(){
   const kids=[h('h3',{text:'メニュー'}),h('div',{class:'menu'},[
     it('shift','シフト','希望を出す・決まったシフトを見る'),
     it('supply','備品リクエスト','足りないもの・壊れたものを伝える'),
-    S.isAdmin?h('button',{class:'mitem',onclick:async()=>{closeSheet();await adminLogout();toast('オーナーモードを終了しました')}},[h('b',{text:'オーナーモードを終了'}),h('span',{text:'いまオーナーモードです'})])
-      :h('button',{class:'mitem',onclick:()=>{closeSheet();openAdminLogin()}},[h('b',{text:'オーナーログイン'}),h('span',{text:'シフトを組む・スタッフを承認する'})])]),
+    S.isAdmin?h('button',{class:'mitem',onclick:async()=>{closeSheet();adminLogout();toast('オーナーモードを終了しました')}},[h('b',{text:'オーナーモードを終了'}),h('span',{text:'いまオーナーモードです'})])
+      :h('button',{class:'mitem',onclick:()=>{closeSheet();openAdminLogin()}},[h('b',{text:'オーナーモード'}),h('span',{text:'シフトを組む・スタッフを承認する'})])]),
     S.sid&&!S.isAdmin?h('p',{class:'note',text:'このスマホは「'+nameOf(S.sid)+'」として登録されています。'}):null,
     h('div',{class:'row',style:'justify-content:flex-end'},[h('button',{class:'btn',onclick:closeSheet,text:'閉じる'})])];
   layer(h('div',{class:'sheet'},kids));
@@ -53,7 +53,7 @@ function openSupForm(){
   const go=h('button',{class:'btn primary',text:'リクエストする',onclick:async()=>{
     if(!item.value.trim()){err.textContent='何がほしいか書いてください';item.focus();return}
     const id=newKey('supplies'),up={};
-    up['supplies/'+id]={uid:S.isAdmin?FBX.adminAuth.currentUser.uid:S.uid,item:item.value.trim(),note:note.value.trim(),who:who,status:'new',createdAt:firebase.database.ServerValue.TIMESTAMP};
+    up['supplies/'+id]={uid:S.uid,item:item.value.trim(),note:note.value.trim(),who:who,status:'new',createdAt:firebase.database.ServerValue.TIMESTAMP};
     go.disabled=true;if(await put(up,'リクエストしました'))closeSheet();else go.disabled=false;
   }});
   layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},[h('h3',{text:'備品リクエスト'}),
@@ -97,13 +97,7 @@ function boot(){
   S.mode=lsGet('rd-mode')==='supply'?'supply':'shift';
   if(!fbInit()){render();return}
   render();
-  let adminKnown=false;
-  FBX.adminAuth.onAuthStateChanged(u=>{
-    const a=!!u&&u.email===ADMIN_EMAIL;
-    if(a!==S.isAdmin||!adminKnown){adminKnown=true;S.isAdmin=a;S.periods={};S.wishes={};S.shifts={};S.draft=null;
-      if(a)S.tab='build';else if(S.tab==='build'||S.tab==='set')S.tab='shift';
-      resetSubs()}
-  });
+  S.isAdmin=lsGet('rd-owner')==='1';if(S.isAdmin)S.tab='build';
   FBX.auth.onAuthStateChanged(async u=>{
     if(u){if(S.uid!==u.uid){S.uid=u.uid;resetSubs()}return}
     try{await FBX.auth.signInAnonymously()}catch(e){S.fail='ログインできませんでした。電波を確認して開き直してください';render()}

@@ -4,7 +4,7 @@
     ".write": false,
     "staff": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".write": "auth != null",
       "$sid": {
         ".validate": "newData.hasChildren(['name','ord'])",
         "name": {
@@ -22,13 +22,13 @@
       }
     },
     "joins": {
-      ".read": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".read": "auth != null",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "(auth != null && auth.token.email === 'owner@rd-shift.example') || (auth != null && auth.uid === $uid && (!newData.exists() || root.child('staff/'+newData.child('sid').val()).exists()))",
+        ".write": "(auth != null) || (auth != null && auth.uid === $uid && (!newData.exists() || root.child('staff/'+newData.child('sid').val()).exists()))",
         ".validate": "newData.hasChildren(['sid','at'])",
         "sid": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+          ".validate": "newData.isString() && root.child('staff/'+newData.val()).exists()"
         },
         "at": {
           ".validate": "newData.isNumber()"
@@ -42,16 +42,16 @@
       }
     },
     "members": {
-      ".read": "auth != null && auth.token.email === 'owner@rd-shift.example'",
-      ".write": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".read": "auth != null",
+      ".write": "auth != null",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".validate": "newData.isString() && root.child('staff/'+newData.val()).exists()"
       }
     },
     "periods": {
-      ".read": "(auth != null && auth.token.email === 'owner@rd-shift.example') || (auth != null && root.child('members/'+auth.uid).exists())",
-      ".write": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".read": "(auth != null) || (auth != null && root.child('members/'+auth.uid).exists())",
+      ".write": "auth != null",
       "$pid": {
         ".validate": "newData.hasChildren(['start','end','phase','open','need'])",
         "start": {
@@ -81,8 +81,8 @@
       }
     },
     "wishes": {
-      ".read": "auth != null && auth.token.email === 'owner@rd-shift.example'",
-      ".write": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".read": "auth != null",
+      ".write": "auth != null",
       "$pid": {
         "$sid": {
           ".read": "(auth != null && root.child('members/'+auth.uid).exists()) && root.child('members/'+auth.uid).val() === $sid",
@@ -118,9 +118,9 @@
       }
     },
     "shifts": {
-      ".write": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".write": "auth != null",
       "$pid": {
-        ".read": "(auth != null && auth.token.email === 'owner@rd-shift.example') || ((auth != null && root.child('members/'+auth.uid).exists()) && root.child('periods/'+$pid+'/phase').val() === 'fixed')",
+        ".read": "(auth != null) || ((auth != null && root.child('members/'+auth.uid).exists()) && root.child('periods/'+$pid+'/phase').val() === 'fixed')",
         "$d": {
           ".validate": "$d.matches(/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
           "$sid": {
@@ -139,9 +139,9 @@
       }
     },
     "events": {
-      ".read": "(auth != null && auth.token.email === 'owner@rd-shift.example') || (auth != null && root.child('members/'+auth.uid).exists())",
+      ".read": "(auth != null) || (auth != null && root.child('members/'+auth.uid).exists())",
       "$e": {
-        ".write": "(auth != null && auth.token.email === 'owner@rd-shift.example') || ((auth != null && root.child('members/'+auth.uid).exists()) && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid))))",
+        ".write": "(auth != null) || ((auth != null && root.child('members/'+auth.uid).exists()) && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && (!newData.exists() || newData.child('uid').val() === auth.uid))))",
         ".validate": "newData.hasChildren(['uid','name','start','end','createdAt'])",
         "uid": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
@@ -165,7 +165,7 @@
           ".validate": "newData.isNumber()"
         },
         "need": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20 && ((auth != null && auth.token.email === 'owner@rd-shift.example') || newData.val() === data.val())"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20 && ((auth != null) || newData.val() === data.val())"
         },
         "$other": {
           ".validate": false
@@ -173,8 +173,8 @@
       }
     },
     "notify": {
-      ".read": "auth != null && auth.token.email === 'owner@rd-shift.example'",
-      ".write": "auth != null && auth.token.email === 'owner@rd-shift.example'",
+      ".read": "auth != null",
+      ".write": "auth != null",
       "$pid": {
         "$sid": {
           "$d": {
@@ -193,9 +193,9 @@
       }
     },
     "supplies": {
-      ".read": "(auth != null && auth.token.email === 'owner@rd-shift.example') || (auth != null && root.child('members/'+auth.uid).exists())",
+      ".read": "(auth != null) || (auth != null && root.child('members/'+auth.uid).exists())",
       "$s": {
-        ".write": "auth != null && ((auth != null && auth.token.email === 'owner@rd-shift.example') || ((auth != null && root.child('members/'+auth.uid).exists()) && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'new') || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid && data.child('status').val() === 'new'))))",
+        ".write": "auth != null && ((auth != null) || ((auth != null && root.child('members/'+auth.uid).exists()) && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'new') || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid && data.child('status').val() === 'new'))))",
         ".validate": "newData.hasChildren(['uid','item','status','createdAt'])",
         "uid": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"

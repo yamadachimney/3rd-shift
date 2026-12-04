@@ -8,4 +8,3 @@ window.FB_CONFIG = {
   messagingSenderId: "990231380131",
   appId: "1:990231380131:web:b47b77539d46c87866ff16"
 };
-window.FB_ADMIN_EMAIL = "owner@rd-shift.example";

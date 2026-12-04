@@ -92,20 +92,17 @@ function setPid(id){S.pid=id;lsSet('rd-pid',id);S.draft=null;S.wishes={};S.shift
 /* ---------- データ（Firebase Realtime Database） ----------
    ・スタッフはスマホごとの匿名ログイン。最初に名前を選ぶと joins/<uid> に申請が入り、
      オーナーが承認すると members/<uid> = スタッフID になる（以後そのスマホはその人）
-   ・オーナーは共通のオーナーアカウント（暗証番号＝そのパスワード）。権限は Firebase のルールで確認 */
-const FBX={db:null,auth:null,adminAuth:null,adminDb:null};
-const ADMIN_EMAIL=(window.FB_ADMIN_EMAIL||'owner@rd-shift.example');
+   ・オーナーモードは暗証番号なし（メニューから誰でも切り替えられる。このスマホに覚えておく） */
+const FBX={db:null,auth:null};
 const SUBS={};
 function fbReady(){return !!FBX.db}
 function fbInit(){
   if(!window.firebase||!window.FB_CONFIG||!window.FB_CONFIG.apiKey){S.fail='設定（firebase-config.js）が読み込めませんでした';return false}
   firebase.initializeApp(window.FB_CONFIG);
   FBX.db=firebase.database();FBX.auth=firebase.auth();
-  const a2=firebase.initializeApp(window.FB_CONFIG,'admin');
-  FBX.adminAuth=a2.auth();FBX.adminDb=a2.database();
   return true;
 }
-function DB(){return S.isAdmin?FBX.adminDb:FBX.db}
+function DB(){return FBX.db}
 function newKey(p){return DB().ref(p).push().key}
 
 /* いま必要なデータだけを受け取る（画面や立場が変わるたびに付け外し） */
@@ -170,22 +167,21 @@ async function put(up,msg){
   }
 }
 
-async function adminLogin(pin){
-  try{await FBX.adminAuth.signInWithEmailAndPassword(ADMIN_EMAIL,String(pin));return ''}
-  catch(e){
-    const c=String(e&&(e.code||e.message)||'');
-    return /too-many/i.test(c)?'何度も間違えたので、少し時間をおいてください'
-      :/network/i.test(c)?'通信がうまくいきませんでした。もう一度押してください':'暗証番号が違います';
-  }
+function setAdmin(on){
+  on=!!on;lsSet('rd-owner',on?'1':'');
+  if(on===S.isAdmin)return;
+  S.isAdmin=on;S.periods={};S.wishes={};S.shifts={};S.draft=null;S.arm='';
+  if(on)S.tab='build';else if(S.tab==='build'||S.tab==='set')S.tab='shift';
+  resetSubs();
 }
-async function adminLogout(){try{await FBX.adminAuth.signOut()}catch(e){}}
+function adminLogout(){setAdmin(false)}
 
 /* 画面を閉じて60秒たったら接続を切る（同時接続数の節約） */
 let offT=null;
 document.addEventListener('visibilitychange',()=>{
   if(!fbReady())return;
-  if(document.hidden){offT=setTimeout(()=>{FBX.db.goOffline();FBX.adminDb.goOffline()},60000)}
-  else{clearTimeout(offT);FBX.db.goOnline();FBX.adminDb.goOnline()}
+  if(document.hidden){offT=setTimeout(()=>{FBX.db.goOffline()},60000)}
+  else{clearTimeout(offT);FBX.db.goOnline()}
 });
 function devName(){const u=navigator.userAgent||'';
   const os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':'その他';
@@ -208,7 +204,7 @@ function joinView(){
       h('p',{text:'自分の名前を選んでください。オーナーが承認すると使えるようになります（最初の1回だけ）。'}),
       h('div',{class:'namegrid'},list.map(x=>h('button',{class:'btn namebtn',onclick:()=>confirmJoin(x),text:x.name})))]));
   }
-  kids.push(h('div',{class:'row'},[h('button',{class:'btn sm',onclick:openAdminLogin,text:'オーナーはこちら'})]));
+  kids.push(h('div',{class:'row'},[h('button',{class:'btn sm',onclick:openAdminLogin,text:'オーナーモード'})]));
   return h('div',{class:'col'},kids);
 }
 function confirmJoin(x){
@@ -426,7 +422,7 @@ function openEvent(id){
     if(!name.value.trim()){err.textContent='イベントの名前を入れてください';name.focus();return}
     if(!start.value||!end.value){err.textContent='日にちを入れてください';return}
     if(end.value<start.value){err.textContent='終わりの日がはじまりより前になっています';return}
-    const o={uid:x?x.uid:(S.isAdmin?FBX.adminAuth.currentUser.uid:S.uid),name:name.value.trim(),start:start.value,end:end.value,
+    const o={uid:x?x.uid:S.uid,name:name.value.trim(),start:start.value,end:end.value,
       who:x?(x.who||''):(S.isAdmin?'オーナー':nameOf(S.sid)),createdAt:x?x.createdAt:firebase.database.ServerValue.TIMESTAMP};
     if(note.value.trim())o.note=note.value.trim();
     if(S.isAdmin){if(need.value!==''){o.need=Math.max(0,Math.min(20,parseInt(need.value,10)||0))}}
@@ -558,7 +554,7 @@ function setView(){
     ps.length?h('div',{class:'list'},ps.map(x=>h('div',{class:'li'},[h('div',{},[h('div',{class:'nm',text:plabel(x)}),h('div',{class:'meta',text:md(x.start)+'〜'+md(x.end)+(x.deadline?'　〆'+md(x.deadline):'')})]),
       h('div',{class:'acts'},[h('span',{class:'phase '+(x.phase||'closed'),text:PHASES[x.phase||'closed']}),h('button',{class:'btn sm',onclick:()=>openPeriod(x.id),text:'編集'}),
         x.id!==S.pid?h('button',{class:'btn sm',onclick:()=>{setPid(x.id);S.tab='build';render()},text:'開く'}):null])]))):h('p',{text:'まだありません。'})]));
-  kids.push(h('div',{class:'row'},[h('button',{class:'btn',onclick:async()=>{await adminLogout();toast('オーナーモードを終了しました')},text:'オーナーモードを終了'})]));
+  kids.push(h('div',{class:'row'},[h('button',{class:'btn',onclick:()=>{adminLogout();toast('オーナーモードを終了しました')},text:'オーナーモードを終了'})]));
   return h('div',{class:'col'},kids);
 }
 function swapOrd(st,i,j){const a=st[i],b=st[j],up={};up['staff/'+a.id+'/ord']=j;up['staff/'+b.id+'/ord']=i;
@@ -606,20 +602,10 @@ function openPeriod(id){
   layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},kids));
 }
 function openAdminLogin(){
-  const pin=h('input',{type:'password',autocomplete:'current-password',placeholder:'暗証番号'});
-  const err=h('div',{class:'err',role:'alert'});
-  const go=h('button',{class:'btn primary',text:'ログイン',onclick:async()=>{
-    if(!pin.value){pin.focus();return}
-    go.disabled=true;err.textContent='';
-    const m=await adminLogin(pin.value);
-    if(m){err.textContent=m;go.disabled=false;return}
-    closeSheet();S.tab='build';toast('オーナーモードにしました');
-  }});
-  pin.addEventListener('keydown',e=>{if(e.key==='Enter')go.click()});
-  layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},[h('h3',{text:'オーナーログイン'}),
-    h('p',{class:'note',text:'シフトを組む・スタッフを承認するためのモードです。'}),pin,err,
-    h('div',{class:'row',style:'justify-content:flex-end'},[h('button',{class:'btn',onclick:closeSheet,text:'キャンセル'}),go])]));
-  pin.focus();
+  layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},[h('h3',{text:'オーナーモードにする？'}),
+    h('p',{class:'note',text:'シフトを組む・スタッフを承認する・期間を作るためのモードです。終わったらメニューの「オーナーモードを終了」で戻せます。'}),
+    h('div',{class:'row',style:'justify-content:flex-end'},[h('button',{class:'btn',onclick:closeSheet,text:'キャンセル'}),
+      h('button',{class:'btn primary',onclick:()=>{closeSheet();setAdmin(true);toast('オーナーモードにしました')},text:'オーナーモードにする'})])]));
 }
 
 /* ---------- LINEで個人に知らせる ----------
@@ -689,8 +675,8 @@ function openMenu(){
   const kids=[h('h3',{text:'メニュー'}),h('div',{class:'menu'},[
     it('shift','シフト','希望を出す・決まったシフトを見る'),
     it('supply','備品リクエスト','足りないもの・壊れたものを伝える'),
-    S.isAdmin?h('button',{class:'mitem',onclick:async()=>{closeSheet();await adminLogout();toast('オーナーモードを終了しました')}},[h('b',{text:'オーナーモードを終了'}),h('span',{text:'いまオーナーモードです'})])
-      :h('button',{class:'mitem',onclick:()=>{closeSheet();openAdminLogin()}},[h('b',{text:'オーナーログイン'}),h('span',{text:'シフトを組む・スタッフを承認する'})])]),
+    S.isAdmin?h('button',{class:'mitem',onclick:async()=>{closeSheet();adminLogout();toast('オーナーモードを終了しました')}},[h('b',{text:'オーナーモードを終了'}),h('span',{text:'いまオーナーモードです'})])
+      :h('button',{class:'mitem',onclick:()=>{closeSheet();openAdminLogin()}},[h('b',{text:'オーナーモード'}),h('span',{text:'シフトを組む・スタッフを承認する'})])]),
     S.sid&&!S.isAdmin?h('p',{class:'note',text:'このスマホは「'+nameOf(S.sid)+'」として登録されています。'}):null,
     h('div',{class:'row',style:'justify-content:flex-end'},[h('button',{class:'btn',onclick:closeSheet,text:'閉じる'})])];
   layer(h('div',{class:'sheet'},kids));
@@ -729,7 +715,7 @@ function openSupForm(){
   const go=h('button',{class:'btn primary',text:'リクエストする',onclick:async()=>{
     if(!item.value.trim()){err.textContent='何がほしいか書いてください';item.focus();return}
     const id=newKey('supplies'),up={};
-    up['supplies/'+id]={uid:S.isAdmin?FBX.adminAuth.currentUser.uid:S.uid,item:item.value.trim(),note:note.value.trim(),who:who,status:'new',createdAt:firebase.database.ServerValue.TIMESTAMP};
+    up['supplies/'+id]={uid:S.uid,item:item.value.trim(),note:note.value.trim(),who:who,status:'new',createdAt:firebase.database.ServerValue.TIMESTAMP};
     go.disabled=true;if(await put(up,'リクエストしました'))closeSheet();else go.disabled=false;
   }});
   layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},[h('h3',{text:'備品リクエスト'}),
@@ -773,13 +759,7 @@ function boot(){
   S.mode=lsGet('rd-mode')==='supply'?'supply':'shift';
   if(!fbInit()){render();return}
   render();
-  let adminKnown=false;
-  FBX.adminAuth.onAuthStateChanged(u=>{
-    const a=!!u&&u.email===ADMIN_EMAIL;
-    if(a!==S.isAdmin||!adminKnown){adminKnown=true;S.isAdmin=a;S.periods={};S.wishes={};S.shifts={};S.draft=null;
-      if(a)S.tab='build';else if(S.tab==='build'||S.tab==='set')S.tab='shift';
-      resetSubs()}
-  });
+  S.isAdmin=lsGet('rd-owner')==='1';if(S.isAdmin)S.tab='build';
   FBX.auth.onAuthStateChanged(async u=>{
     if(u){if(S.uid!==u.uid){S.uid=u.uid;resetSubs()}return}
     try{await FBX.auth.signInAnonymously()}catch(e){S.fail='ログインできませんでした。電波を確認して開き直してください';render()}

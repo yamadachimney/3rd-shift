@@ -111,7 +111,7 @@ function setView(){
     ps.length?h('div',{class:'list'},ps.map(x=>h('div',{class:'li'},[h('div',{},[h('div',{class:'nm',text:plabel(x)}),h('div',{class:'meta',text:md(x.start)+'〜'+md(x.end)+(x.deadline?'　〆'+md(x.deadline):'')})]),
       h('div',{class:'acts'},[h('span',{class:'phase '+(x.phase||'closed'),text:PHASES[x.phase||'closed']}),h('button',{class:'btn sm',onclick:()=>openPeriod(x.id),text:'編集'}),
         x.id!==S.pid?h('button',{class:'btn sm',onclick:()=>{setPid(x.id);S.tab='build';render()},text:'開く'}):null])]))):h('p',{text:'まだありません。'})]));
-  kids.push(h('div',{class:'row'},[h('button',{class:'btn',onclick:async()=>{await adminLogout();toast('オーナーモードを終了しました')},text:'オーナーモードを終了'})]));
+  kids.push(h('div',{class:'row'},[h('button',{class:'btn',onclick:()=>{adminLogout();toast('オーナーモードを終了しました')},text:'オーナーモードを終了'})]));
   return h('div',{class:'col'},kids);
 }
 function swapOrd(st,i,j){const a=st[i],b=st[j],up={};up['staff/'+a.id+'/ord']=j;up['staff/'+b.id+'/ord']=i;
@@ -159,20 +159,10 @@ function openPeriod(id){
   layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},kids));
 }
 function openAdminLogin(){
-  const pin=h('input',{type:'password',autocomplete:'current-password',placeholder:'暗証番号'});
-  const err=h('div',{class:'err',role:'alert'});
-  const go=h('button',{class:'btn primary',text:'ログイン',onclick:async()=>{
-    if(!pin.value){pin.focus();return}
-    go.disabled=true;err.textContent='';
-    const m=await adminLogin(pin.value);
-    if(m){err.textContent=m;go.disabled=false;return}
-    closeSheet();S.tab='build';toast('オーナーモードにしました');
-  }});
-  pin.addEventListener('keydown',e=>{if(e.key==='Enter')go.click()});
-  layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},[h('h3',{text:'オーナーログイン'}),
-    h('p',{class:'note',text:'シフトを組む・スタッフを承認するためのモードです。'}),pin,err,
-    h('div',{class:'row',style:'justify-content:flex-end'},[h('button',{class:'btn',onclick:closeSheet,text:'キャンセル'}),go])]));
-  pin.focus();
+  layer(h('div',{class:'sheet',role:'dialog','aria-modal':'true'},[h('h3',{text:'オーナーモードにする？'}),
+    h('p',{class:'note',text:'シフトを組む・スタッフを承認する・期間を作るためのモードです。終わったらメニューの「オーナーモードを終了」で戻せます。'}),
+    h('div',{class:'row',style:'justify-content:flex-end'},[h('button',{class:'btn',onclick:closeSheet,text:'キャンセル'}),
+      h('button',{class:'btn primary',onclick:()=>{closeSheet();setAdmin(true);toast('オーナーモードにしました')},text:'オーナーモードにする'})])]));
 }
 
 /* ---------- LINEで個人に知らせる ----------

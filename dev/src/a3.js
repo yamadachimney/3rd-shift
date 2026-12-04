@@ -15,7 +15,7 @@ function joinView(){
       h('p',{text:'自分の名前を選んでください。オーナーが承認すると使えるようになります（最初の1回だけ）。'}),
       h('div',{class:'namegrid'},list.map(x=>h('button',{class:'btn namebtn',onclick:()=>confirmJoin(x),text:x.name})))]));
   }
-  kids.push(h('div',{class:'row'},[h('button',{class:'btn sm',onclick:openAdminLogin,text:'オーナーはこちら'})]));
+  kids.push(h('div',{class:'row'},[h('button',{class:'btn sm',onclick:openAdminLogin,text:'オーナーモード'})]));
   return h('div',{class:'col'},kids);
 }
 function confirmJoin(x){
@@ -233,7 +233,7 @@ function openEvent(id){
     if(!name.value.trim()){err.textContent='イベントの名前を入れてください';name.focus();return}
     if(!start.value||!end.value){err.textContent='日にちを入れてください';return}
     if(end.value<start.value){err.textContent='終わりの日がはじまりより前になっています';return}
-    const o={uid:x?x.uid:(S.isAdmin?FBX.adminAuth.currentUser.uid:S.uid),name:name.value.trim(),start:start.value,end:end.value,
+    const o={uid:x?x.uid:S.uid,name:name.value.trim(),start:start.value,end:end.value,
       who:x?(x.who||''):(S.isAdmin?'オーナー':nameOf(S.sid)),createdAt:x?x.createdAt:firebase.database.ServerValue.TIMESTAMP};
     if(note.value.trim())o.note=note.value.trim();
     if(S.isAdmin){if(need.value!==''){o.need=Math.max(0,Math.min(20,parseInt(need.value,10)||0))}}
